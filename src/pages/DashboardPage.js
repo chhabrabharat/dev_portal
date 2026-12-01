@@ -15,7 +15,9 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import ButtonBase from '@mui/material/ButtonBase';
-import { errorMessage, fetchDashboard } from '../services/api';
+import Button from '@mui/material/Button';
+import { Link as RouterLink } from 'react-router-dom';
+import { errorMessage, fetchDashboard, fetchDashboardBreakdown } from '../services/api';
 import { COLORS } from '../styles/js/styleConstants';
 import { count } from '../utils/format';
 
@@ -122,7 +124,7 @@ function Tile({ k, data, selected, onSelect }) {
 }
 
 /** One series, so no legend: the title names it. Plain SVG, as the rest of the portal does. */
-function BarChart({ data, metric }) {
+function BarChart({ data, metric, slice, onPick }) {
   const [hover, setHover] = useState(null);
   const buckets = data.buckets;
   const values = buckets.map((b) => b.values[metric] || 0);
@@ -148,7 +150,9 @@ function BarChart({ data, metric }) {
   return (
     <Card sx={{ p: 2, position: 'relative' }}>
       <Typography sx={{ fontWeight: 700 }}>{info.label} per {data.period.toLowerCase()}</Typography>
-      {info.hint && <Typography variant="caption" sx={{ color: COLORS.textMuted }}>{info.hint}</Typography>}
+      <Typography variant="caption" sx={{ color: COLORS.textMuted }}>
+        {info.hint ? `${info.hint} · ` : ''}Click a bar to see it clinic-wise
+      </Typography>
       <Box sx={{ position: 'relative', mt: 1 }} onMouseLeave={() => setHover(null)}>
         <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${info.label} per ${data.period.toLowerCase()}`}>
           {ticks.map((t) => (
@@ -162,12 +166,18 @@ function BarChart({ data, metric }) {
           {buckets.map((b, i) => (
             <g key={b.start}>
               {bar(i, values[i]) && (
-                <path d={bar(i, values[i])} fill={COLORS.primary} opacity={hover === null || hover === i ? 1 : 0.45} />
+                <path
+                  d={bar(i, values[i])} fill={COLORS.primary}
+                  opacity={(slice ? slice.from === b.start : (hover === null || hover === i)) ? 1 : 0.45}
+                />
               )}
               {/* Hit target: the whole column, taller and wider than the bar. */}
               <rect
                 x={padL + i * slot} y={padT} width={slot} height={plotH} fill="transparent"
                 onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0}
+                style={{ cursor: 'pointer' }}
+                onClick={() => onPick(b)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(b); } }}
                 aria-label={`${bucketLabel(data.period, b)}: ${fmt(metric, values[i])}`}
               />
               {i % labelEvery === 0 && (
@@ -195,11 +205,109 @@ function BarChart({ data, metric }) {
   );
 }
 
+function rowLink(r) {
+  if (r.kind === 'CLINIC' && r.accountId) return `/clinics/${r.accountId}`;
+  if (r.kind === 'DOCUMENT' && r.refId) return `/billing/${r.refId}`;
+  if (r.kind === 'LEAD') return '/pipeline';
+  return null;
+}
+
+const fmtDay = (iso) => { const d = parse(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+
+/** Who is behind one tile: clinic by clinic (leads or documents for the sales tiles). */
+function Breakdown({ metric, range, slice, onSlice }) {
+  const [res, setRes] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const win = slice || range;
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true); setError(null);
+    fetchDashboardBreakdown({ metric, from: win.from, to: win.to })
+      .then((r) => { if (live) setRes(r); })
+      .catch((e) => { if (live) setError(errorMessage(e, 'Could not load the breakdown')); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [metric, win.from, win.to]);
+
+  const info = METRIC_INFO[metric];
+  const kind = res?.rowKind;
+  const who = kind === 'LEAD' ? 'lead-wise' : kind === 'DOCUMENT' ? 'document-wise' : 'clinic-wise';
+  const when = win.from === win.to ? fmtDay(win.from) : `${fmtDay(win.from)} – ${fmtDay(win.to)}`;
+
+  return (
+    <Card sx={{ p: 2 }}>
+      <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
+        <Box sx={{ flex: '1 1 260px' }}>
+          <Typography sx={{ fontWeight: 700 }}>{info.label}, {who}</Typography>
+          <Typography variant="caption" sx={{ color: COLORS.textMuted }}>
+            {when}{slice ? '' : ' (whole range)'}
+          </Typography>
+        </Box>
+        <TextField
+          size="small" type="date" label="Load one date" InputLabelProps={{ shrink: true }}
+          value={slice && slice.from === slice.to ? slice.from : ''}
+          onChange={(e) => e.target.value && onSlice({ from: e.target.value, to: e.target.value })}
+        />
+        {slice && <Button size="small" onClick={() => onSlice(null)}>Show whole range</Button>}
+      </Box>
+      {loading && <LinearProgress sx={{ mb: 1 }} />}
+      {error && <Alert severity="error">{error}</Alert>}
+      {res && !error && (
+        res.rows.length === 0 ? (
+          <Typography variant="body2" sx={{ color: COLORS.textMuted, py: 2 }}>Nothing on {when}.</Typography>
+        ) : (
+          <TableContainer sx={{ maxHeight: 420 }}>
+            <Table size="small" stickyHeader>
+              <TableHead>
+                <TableRow>
+                  <TableCell>#</TableCell>
+                  <TableCell>{kind === 'LEAD' ? 'Lead' : kind === 'DOCUMENT' ? 'Client' : 'Clinic'}</TableCell>
+                  {kind !== 'CLINIC' && <TableCell>Details</TableCell>}
+                  {kind === 'DOCUMENT' ? <TableCell align="right">Amount</TableCell>
+                    : kind === 'CLINIC' && <TableCell align="right">{metric === 'activeClinics' ? 'Active days' : info.label}</TableCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {res.rows.map((r, i) => {
+                  const to = rowLink(r);
+                  return (
+                    <TableRow key={`${r.kind}-${r.accountId}-${r.refId}-${i}`} hover>
+                      <TableCell sx={{ color: COLORS.textMuted, width: 40 }}>{i + 1}</TableCell>
+                      <TableCell>
+                        {to ? <RouterLink to={to} style={{ color: COLORS.primary, fontWeight: 600, textDecoration: 'none' }}>{r.name || '—'}</RouterLink>
+                          : <span style={{ color: COLORS.textMuted }}>{r.name || '—'}</span>}
+                      </TableCell>
+                      {kind !== 'CLINIC' && <TableCell sx={{ color: COLORS.textMuted }}>{r.detail}</TableCell>}
+                      {kind === 'DOCUMENT' ? <TableCell align="right">{RUPEES.format((r.amountPaise || 0) / 100)}</TableCell>
+                        : kind === 'CLINIC' && <TableCell align="right">{count(r.value)}</TableCell>}
+                    </TableRow>
+                  );
+                })}
+                <TableRow sx={{ '& td': { fontWeight: 700 } }}>
+                  <TableCell />
+                  <TableCell>Total{kind === 'CLINIC' ? ` · ${count(res.rows.filter((r) => r.accountId).length)} clinics` : ''}</TableCell>
+                  {kind !== 'CLINIC' && <TableCell>{count(res.total)}</TableCell>}
+                  {kind === 'DOCUMENT' ? <TableCell align="right">{RUPEES.format((res.totalAmountPaise || 0) / 100)}</TableCell>
+                    : kind === 'CLINIC' && <TableCell align="right">{metric === 'activeClinics' ? `${count(res.total)} clinics` : count(res.total)}</TableCell>}
+                </TableRow>
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )
+      )}
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const [period, setPeriod] = useState('DAY');
   const [preset, setPreset] = useState(DEFAULT_PRESET.DAY);
   const [range, setRange] = useState(() => presetRange('DAY', DEFAULT_PRESET.DAY));
   const [metric, setMetric] = useState('prescriptions');
+  // One day / week / month picked from the chart, the table or the date box; null = whole range.
+  const [slice, setSlice] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -218,6 +326,10 @@ export default function DashboardPage() {
   }, [period, range]);
 
   useEffect(() => { if (!rangeBad) load(); }, [load, rangeBad]);
+  useEffect(() => { setSlice(null); }, [period, range]);
+
+  const pickTile = (k) => { setMetric(k); setSlice(null); };
+  const pickBucket = (b) => setSlice({ from: b.start, to: b.end });
 
   const onPeriod = (_e, p) => {
     if (!p) return;
@@ -270,15 +382,19 @@ export default function DashboardPage() {
             <Box key={g.key} sx={{ mb: 2 }}>
               <Typography variant="subtitle2" sx={{ color: COLORS.textMuted, mb: 1 }}>{g.title}</Typography>
               <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
-                {g.keys.map((k) => <Tile key={k} k={k} data={data} selected={metric === k} onSelect={setMetric} />)}
+                {g.keys.map((k) => <Tile key={k} k={k} data={data} selected={metric === k} onSelect={pickTile} />)}
               </Box>
             </Box>
           ))}
           <Typography variant="caption" sx={{ color: COLORS.textMuted, display: 'block', mb: 1 }}>
-            Click a tile to chart it. Compared with {data.previousFrom} to {data.previousTo}.
+            Click a tile to chart it and see it clinic-wise. Compared with {data.previousFrom} to {data.previousTo}.
           </Typography>
 
-          <Box sx={{ mb: 2 }}><BarChart data={data} metric={metric} /></Box>
+          <Box sx={{ mb: 2 }}><BarChart data={data} metric={metric} slice={slice} onPick={pickBucket} /></Box>
+
+          <Box sx={{ mb: 2 }}>
+            <Breakdown metric={metric} range={range} slice={slice} onSlice={setSlice} />
+          </Box>
 
           <Card>
             <TableContainer sx={{ overflowX: 'auto' }}>
@@ -291,7 +407,11 @@ export default function DashboardPage() {
                 </TableHead>
                 <TableBody>
                   {[...data.buckets].reverse().map((b) => (
-                    <TableRow key={b.start} hover>
+                    <TableRow
+                      key={b.start} hover selected={slice?.from === b.start && slice?.to === b.end}
+                      onClick={() => pickBucket(b)} sx={{ cursor: 'pointer' }}
+                      title="Show this clinic-wise"
+                    >
                       <TableCell sx={{ position: 'sticky', left: 0, bgcolor: '#fff', whiteSpace: 'nowrap' }}>{bucketLabel(data.period, b)}</TableCell>
                       {data.metrics.map((k) => <TableCell key={k} align="right">{fmt(k, b.values[k])}</TableCell>)}
                     </TableRow>
