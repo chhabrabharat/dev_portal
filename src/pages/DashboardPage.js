@@ -15,6 +15,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import ButtonBase from '@mui/material/ButtonBase';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import Button from '@mui/material/Button';
 import { Link as RouterLink } from 'react-router-dom';
 import { errorMessage, fetchDashboard, fetchDashboardBreakdown } from '../services/api';
@@ -126,16 +127,18 @@ function Tile({ k, data, selected, onSelect }) {
 /** One series, so no legend: the title names it. Plain SVG, as the rest of the portal does. */
 function BarChart({ data, metric, slice, onPick }) {
   const [hover, setHover] = useState(null);
+  // A narrower drawing on a phone so the axis text scales up instead of shrinking to nothing.
+  const narrow = useMediaQuery('(max-width:599px)');
   const buckets = data.buckets;
   const values = buckets.map((b) => b.values[metric] || 0);
   const max = Math.max(1, ...values);
-  const W = 800; const H = 220; const padL = 48; const padB = 26; const padT = 10;
+  const W = narrow ? 400 : 800; const H = narrow ? 240 : 220; const padL = narrow ? 36 : 48; const padB = 26; const padT = 10;
   const plotW = W - padL - 8; const plotH = H - padB - padT;
   const slot = plotW / Math.max(buckets.length, 1);
   const bw = Math.max(Math.min(slot - 2, 40), 1);
   const y = (v) => padT + plotH - (v / max) * plotH;
   const ticks = [0, Math.round(max / 2), max].filter((v, i, a) => a.indexOf(v) === i);
-  const labelEvery = Math.ceil(buckets.length / 8);
+  const labelEvery = Math.ceil(buckets.length / (narrow ? 4 : 8));
   const info = METRIC_INFO[metric];
 
   const bar = (i, v) => {
