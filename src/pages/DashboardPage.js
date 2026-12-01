@@ -175,7 +175,7 @@ function BarChart({ data, metric, slice, onPick }) {
               <rect
                 x={padL + i * slot} y={padT} width={slot} height={plotH} fill="transparent"
                 onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} tabIndex={0}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'pointer', outline: 'none' }}
                 onClick={() => onPick(b)}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(b); } }}
                 aria-label={`${bucketLabel(data.period, b)}: ${fmt(metric, values[i])}`}
