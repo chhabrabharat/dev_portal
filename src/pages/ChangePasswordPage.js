@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
-import { usePlatformAuth } from '../context/PlatformAuthContext';
+import { homePathFor, usePlatformAuth } from '../context/PlatformAuthContext';
 import { changeOwnPassword, errorMessage } from '../services/api';
 import { COLORS } from '../styles/js/styleConstants';
 
@@ -40,7 +40,7 @@ export default function ChangePasswordPage() {
     try {
       const updated = await changeOwnPassword(current, next);
       applyOperator({ ...operator, ...updated, token: undefined });
-      navigate('/accounts', { replace: true });
+      navigate(homePathFor(updated?.role || operator?.role), { replace: true });
     } catch (e) {
       setError(errorMessage(e, 'Could not change the password'));
     } finally {

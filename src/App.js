@@ -7,6 +7,7 @@ import ApiBaseWarning from './components/ApiBaseWarning';
 import { usePlatformAuth } from './context/PlatformAuthContext';
 import LoginPage from './pages/LoginPage';
 import AccountsPage from './pages/AccountsPage';
+import DashboardPage from './pages/DashboardPage';
 import ClinicsPage from './pages/ClinicsPage';
 import ClinicDetailPage from './pages/ClinicDetailPage';
 import ClinicStatsPage from './pages/ClinicStatsPage';
@@ -67,7 +68,7 @@ function RequireOperatorBare({ children }) {
   return blocked || children;
 }
 
-/** Clinics for admin/support; Pipeline for sales, who cannot open Clinics. */
+/** Dashboard for admin/support; Pipeline for sales, who cannot open the dashboard. */
 function HomeRedirect() {
   const { homePath } = usePlatformAuth();
   return <Navigate to={homePath} replace />;
@@ -81,6 +82,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         {/* Clinics tab: soft category, drill-down, day-wise stats. /accounts below is the lifecycle/plan view. */}
+        <Route path="/dashboard" element={<RequireOperator><DashboardPage /></RequireOperator>} />
         <Route path="/clinics" element={<RequireOperator><ClinicsPage /></RequireOperator>} />
         <Route path="/clinics/stats" element={<RequireOperator><ClinicStatsPage /></RequireOperator>} />
         <Route path="/clinics/:id" element={<RequireOperator><ClinicDetailPage /></RequireOperator>} />
