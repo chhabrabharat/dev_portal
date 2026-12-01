@@ -100,19 +100,20 @@ function Tile({ k, data, selected, onSelect }) {
   return (
     <ButtonBase
       onClick={() => onSelect(k)}
+      // Without width the button shrinks to its text and two tiles no longer share a phone row evenly.
       aria-pressed={selected}
-      sx={{ display: 'block', textAlign: 'left', borderRadius: 1, height: '100%' }}
+      sx={{ display: 'block', width: '100%', textAlign: 'left', borderRadius: 1, height: '100%' }}
     >
       <Card
         sx={{
-          height: '100%', p: 2, border: '2px solid', borderColor: selected ? COLORS.primary : 'transparent',
+          height: '100%', p: { xs: 1.5, sm: 2 }, border: '2px solid', borderColor: selected ? COLORS.primary : 'transparent',
           transition: 'border-color .15s',
         }}
       >
         <Typography variant="overline" sx={{ color: COLORS.textMuted, letterSpacing: '0.06em', lineHeight: 1.4, display: 'block' }}>
           {info.label}
         </Typography>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: COLORS.textPrimary, mt: 0.5 }}>{fmt(k, now)}</Typography>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: COLORS.textPrimary, mt: 0.5, fontSize: { xs: 26, sm: 34 } }}>{fmt(k, now)}</Typography>
         {valueKey && (
           <Typography variant="body2" sx={{ color: COLORS.textPrimary, fontWeight: 600 }}>{fmt(valueKey, data.totals[valueKey])}</Typography>
         )}
@@ -384,7 +385,7 @@ export default function DashboardPage() {
           {groups.map((g) => (
             <Box key={g.key} sx={{ mb: 2 }}>
               <Typography variant="subtitle2" sx={{ color: COLORS.textMuted, mb: 1 }}>{g.title}</Typography>
-              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+              <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(170px, 1fr))' } }}>
                 {g.keys.map((k) => <Tile key={k} k={k} data={data} selected={metric === k} onSelect={pickTile} />)}
               </Box>
             </Box>
