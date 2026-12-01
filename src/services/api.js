@@ -385,6 +385,7 @@ export const fetchClinicBranches = async (id) => (await api.get(`/platform/clini
 export const fetchClinicDoctors = async (id) => (await api.get(`/platform/clinics/${id}/doctors`)).data;
 export const revealDoctorContact = async (id, doctorId) => (await api.get(`/platform/clinics/${id}/doctors/${doctorId}/contact`)).data;
 export const revealUserContact = async (id, userId) => (await api.get(`/platform/clinics/${id}/users/${userId}/contact`)).data;
+export const fetchDashboard = async (params) => (await api.get('/platform/dashboard', { params: clean(params) })).data;
 export const fetchDaywiseStats = async (params) => (await api.get('/platform/clinics/stats/daywise', { params: clean(params) })).data;
 export const fetchWhatsappStats = async (params) => (await api.get('/platform/clinics/stats/whatsapp', { params: clean(params) })).data;
 export const fetchDaywiseCsv = async (params) => (await api.get('/platform/clinics/stats/daywise/export', { params: clean(params), responseType: 'blob' })).data;

@@ -48,6 +48,7 @@ function toForm(doc, docType, prefill) {
       advancePercent: '50',
       advanceReceived: '',
       status: 'DRAFT',
+      includeAgreement: docType === 'QUOTATION',
       notes: docType === 'QUOTATION'
         ? 'Work begins once the advance is received. Balance payable on delivery. Changes beyond the agreed scope are quoted separately.'
         : 'Payment by bank transfer or UPI to the account below. Balance payable within 7 days of invoice.',
@@ -68,6 +69,7 @@ function toForm(doc, docType, prefill) {
     advancePercent: bpToPercent(doc.advancePercentBp),
     advanceReceived: doc.totals?.advanceReceivedPaise ? paiseToRupees(doc.totals.advanceReceivedPaise) : '',
     status: doc.status,
+    includeAgreement: !!doc.includeAgreement,
     notes: doc.notes || '',
     items: (doc.items || []).map((i) => ({ description: i.description || '', detail: i.detail || '', amount: paiseToRupees(i.amountPaise) })),
   };
@@ -119,6 +121,7 @@ export default function SalesDocumentDialog({ open, onClose, onSave, doc, docTyp
     advanceReceivedPaise: rupeesToPaise(form.advanceReceived),
     status: form.status,
     notes: form.notes || null,
+    includeAgreement: form.includeAgreement,
     accountId: doc ? doc.accountId ?? null : accountId ?? null,
     items: form.items.map((i) => ({ description: i.description, detail: i.detail || null, amountPaise: rupeesToPaise(i.amount) })),
   }), [form, doc, accountId]);
@@ -193,7 +196,16 @@ export default function SalesDocumentDialog({ open, onClose, onSave, doc, docTyp
           <TextField size="small" type="number" label="Advance % (blank = none)" value={form.advancePercent} onChange={set('advancePercent')} inputProps={{ min: 0, max: 100 }} />
           <TextField size="small" type="number" label="Advance received so far ₹" value={form.advanceReceived} onChange={set('advanceReceived')} inputProps={{ min: 0 }} />
         </Box>
-        <TextField size="small" label="Terms / notes" value={form.notes} onChange={set('notes')} multiline minRows={2} />
+        <TextField
+          size="small" label="Terms / notes" value={form.notes} onChange={set('notes')} multiline minRows={2}
+          helperText={form.includeAgreement ? 'Deal-specific terms only. The standard agreement is attached separately.' : undefined}
+        />
+        <FormControlLabel
+          control={<Switch checked={form.includeAgreement} onChange={(e) => setForm((f) => ({ ...f, includeAgreement: e.target.checked }))} />}
+          label={form.includeAgreement
+            ? 'Attach the service agreement (prints as Annexure A, signed by both parties)'
+            : 'No service agreement attached'}
+        />
 
         <Divider />
         <Box sx={{ display: 'grid', gridTemplateColumns: 'auto auto', columnGap: 3, rowGap: 0.5, justifyContent: 'end', fontSize: 14 }}>

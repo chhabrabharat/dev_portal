@@ -1,6 +1,7 @@
 import React from 'react';
 import Box from '@mui/material/Box';
 import { COMPANY, amountInWords, longDate, paise } from '../../utils/billing';
+import AgreementAnnexure from './AgreementAnnexure';
 
 const cell = { padding: '6px 8px', borderBottom: '1px solid #e2e8f0', fontSize: 13, verticalAlign: 'top' };
 const right = { ...cell, textAlign: 'right', whiteSpace: 'nowrap' };
@@ -16,6 +17,7 @@ export default function SalesDocumentPaper({ doc, bank }) {
   const isInvoice = doc.docType === 'INVOICE';
   const gstPct = (doc.gstRateBp || 0) / 100;
   const hasAdvanceSchedule = (t.advanceDuePaise || 0) > 0;
+  const withAgreement = !!doc.includeAgreement;
 
   return (
     <Box
@@ -127,6 +129,12 @@ export default function SalesDocumentPaper({ doc, bank }) {
         </Box>
       )}
 
+      {withAgreement && (
+        <div style={{ fontSize: 13, marginTop: doc.notes ? 8 : 24 }}>
+          This {isInvoice ? 'invoice' : 'quotation'} is subject to the Service Agreement attached as <strong>Annexure A</strong>.
+        </div>
+      )}
+
       {isInvoice && bank && (
         <Box sx={{ mt: 3 }}>
           <div style={label}>Pay to</div>
@@ -141,7 +149,7 @@ export default function SalesDocumentPaper({ doc, bank }) {
         </div>
         {!isInvoice && (
           <div style={{ fontSize: 13 }}>
-            <div style={{ borderTop: '1px solid #0f172a', width: 220, paddingTop: 6 }}>Accepted by client</div>
+            <div style={{ borderTop: '1px solid #0f172a', width: 220, paddingTop: 6 }}>{withAgreement ? 'Accepted by client, with Annexure A' : 'Accepted by client'}</div>
             <div style={{ fontSize: 11, color: '#64748b' }}>Name, signature and date</div>
           </div>
         )}
@@ -149,6 +157,8 @@ export default function SalesDocumentPaper({ doc, bank }) {
       <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 24, textAlign: 'center' }}>
         This is a computer-generated document issued by {COMPANY.name}.
       </div>
+
+      {withAgreement && <AgreementAnnexure doc={doc} />}
     </Box>
   );
 }

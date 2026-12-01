@@ -25,7 +25,7 @@ function allowedPathsFor(role) {
 }
 
 export function homePathFor(role) {
-  return role === 'PLATFORM_SALES' ? '/pipeline' : '/accounts';
+  return role === 'PLATFORM_SALES' ? '/pipeline' : '/dashboard';
 }
 
 export function PlatformAuthProvider({ children }) {

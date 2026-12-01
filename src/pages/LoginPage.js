@@ -7,7 +7,7 @@ import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
-import { usePlatformAuth } from '../context/PlatformAuthContext';
+import { homePathFor, usePlatformAuth } from '../context/PlatformAuthContext';
 import { errorMessage } from '../services/api';
 import { COLORS } from '../styles/js/styleConstants';
 
@@ -20,7 +20,7 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!loading && operator) {
-    return <Navigate to={operator.mustChangePassword ? '/change-password' : '/accounts'} replace />;
+    return <Navigate to={operator.mustChangePassword ? '/change-password' : homePathFor(operator.role)} replace />;
   }
 
   const submit = async (event) => {
@@ -30,7 +30,7 @@ export default function LoginPage() {
     try {
       const who = await login(username.trim(), password);
       // A one-time password only opens the password screen; the server enforces that too.
-      navigate(who?.mustChangePassword ? '/change-password' : '/accounts', { replace: true });
+      navigate(who?.mustChangePassword ? '/change-password' : homePathFor(who?.role), { replace: true });
     } catch (e) {
       // The API answers every failed login identically on purpose (no such operator / wrong
       // password / deactivated are one response), so there is nothing more specific to show.

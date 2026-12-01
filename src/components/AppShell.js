@@ -11,6 +11,8 @@ import { usePlatformAuth } from '../context/PlatformAuthContext';
 import { COLORS, LAYOUT, SHADOWS } from '../styles/js/styleConstants';
 
 const NAV = [
+  // The landing page after login: platform-wide numbers by day, week or month.
+  { to: '/dashboard', label: 'Dashboard' },
   { to: '/clinics', label: 'Clinics' },
   // Status, plan, features and entitlements per clinic (the lifecycle side of the same clinics).
   { to: '/accounts', label: 'Accounts' },
